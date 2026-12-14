@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en-IE">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Places to go in Mayo</title>
+<meta name="description" content="Places to go in County Mayo on day trips from Claremorris with Mae, Mollie and the cousins.">
+<style>
+  :root {
+    --bg: #ffffff; --text: #1d1d1f; --muted: #5f6368; --faint: #8a8f98;
+    --line: #e6e6e8; --chip: #f1f1f3; --chip-on: #1d1d1f; --chip-on-text: #ffffff;
+    --check: #1d1d1f; --warn: #9a5b00; --link: #1d1d1f; --star: #d08a00;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #111214; --text: #ececee; --muted: #a7abb3; --faint: #7d828b;
+      --line: #2a2c30; --chip: #1e2024; --chip-on: #ececee; --chip-on-text: #111214;
+      --check: #ececee; --warn: #e0a24a; --link: #ececee; --star: #f0b43c;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    font-size: 16px; line-height: 1.5; -webkit-text-size-adjust: 100%;
+  }
+  main { max-width: 700px; margin: 0 auto; padding: 28px 20px 48px; }
+  h1 { font-size: 30px; line-height: 1.2; margin: 0 0 6px; }
+  .meta { color: var(--muted); font-size: 14px; margin: 0 0 18px; }
+  .intro { margin: 0 0 16px; }
+  .filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
+  .filters button {
+    font: inherit; font-size: 14px; padding: 6px 12px; border-radius: 999px; cursor: pointer;
+    border: 1px solid var(--line); background: var(--chip); color: var(--text);
+  }
+  .filters button[aria-pressed="true"] { background: var(--chip-on); color: var(--chip-on-text); border-color: var(--chip-on); }
+  .count { color: var(--muted); font-size: 14px; margin: 0 0 8px; }
+  h2 { font-size: 22px; margin: 28px 0 4px; }
+  .place { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; padding: 12px 0; border-bottom: 1px solid var(--line); }
+  .tick {
+    flex: 0 0 auto; width: 28px; height: 28px; margin-top: 1px; padding: 0; border-radius: 6px; cursor: pointer;
+    border: 1.5px solid var(--faint); background: transparent; color: var(--bg); font-size: 17px; line-height: 24px;
+  }
+  .tick[aria-checked="true"] { background: var(--check); border-color: var(--check); }
+  .info { flex: 1 1 220px; min-width: 0; }
+  .name { font-weight: 600; }
+  .name a { color: var(--link); text-decoration: underline; text-underline-offset: 2px; }
+  .place.visited .name, .place.visited .name a { text-decoration: line-through; color: var(--muted); }
+  .detail { color: var(--faint); font-size: 12px; margin-top: 2px; }
+  .note { color: var(--muted); font-size: 14px; margin-top: 2px; }
+  .status { color: var(--warn); font-weight: 600; }
+  .stars { display: flex; flex: 0 0 auto; margin-left: 40px; }
+  .stars button {
+    background: none; border: none; padding: 4px 4px; cursor: pointer; font-size: 22px; line-height: 1; color: var(--faint);
+  }
+  .stars button.on { color: var(--star); }
+  button:focus-visible, a:focus-visible { outline: 2px solid var(--star); outline-offset: 2px; }
+  .empty { color: var(--muted); padding: 16px 0; }
+  footer { text-align: center; color: var(--faint); font-size: 12px; margin-top: 36px; }
+  @media (max-width: 420px) {
+    h1 { font-size: 26px; }
+    .stars button { font-size: 24px; padding: 4px 5px; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>Places to go in Mayo</h1>
+  <p class="meta">Day trips from Claremorris · Mae, Mollie and the cousins</p>
+  <p class="intro">Tick a place once you've been, and let the girls give it stars out of five.</p>
+  <div class="filters" id="filters" role="group" aria-label="Filter places"></div>
+  <p class="count" id="count" aria-live="polite"></p>
+  <div id="sections"></div>
+  <footer>Drive times are rough. Ticks and stars are saved in this browser.</footer>
+</main>
+<noscript><p>Turn on JavaScript to tick places off and give star ratings.</p></noscript>
+<script>
+(function () {
+  "use strict";
+  var STORE_KEY = "mayo-places-to-go-v1";
+  var PLACES = [
+    { id: "cushin", name: "Cushin, near Aughagower", note: "Granny's house. The Aughagower round tower is close by.", length: "family" },
+    { id: "kilbride", name: "Kilbride, near Newport", note: "Your other grandmother's homeplace, on the way to the Greenway country.", length: "family" },
+
+    { id: "knock", name: "Knock Shrine", href: "https://www.knockshrine.ie/", time: "~15 min", note: "Ireland's best-known Marian shrine, with a museum and gardens to wander.", length: "short" },
+    { id: "countrylife", name: "National Museum of Country Life, Turlough Park", href: "https://www.museum.ie/en-IE/Museums/Country-Life", time: "~30 min", note: "Free. Old farmhouses, crafts and country life, with 30 acres of parkland to run around.", length: "short" },
+    { id: "ballintubber", name: "Ballintubber Abbey", href: "https://www.ballintubberabbey.ie/", time: "~25 min", note: "An 800-year-old abbey with St Patrick's Well, sculptures and gardens.", length: "short" },
+    { id: "foxford", name: "Foxford Woollen Mills", href: "https://www.foxford.com/pages/foxford-experience", time: "~40 min", note: "Mill tours and craft demonstrations at the historic woollen mills.", length: "short" },
+    { id: "lannagh", name: "Lough Lannagh, Castlebar", time: "~25 min", note: "An easy loop walk around the lake on the edge of Castlebar.", length: "short", extra: true },
+
+    { id: "westport", name: "Westport House & Westport town", href: "https://www.westporthouse.ie/", time: "~45 min", note: "The historic house and its grounds, then lunch and a wander around Westport town.", length: "full" },
+    { id: "greenway", name: "Great Western Greenway", href: "https://www.greenway.ie/great-western-greenway/", note: "Traffic-free cycling from Westport towards Achill; hire bikes in Westport or Newport and pick a flat stretch.", length: "full" },
+    { id: "croagh", name: "Croagh Patrick, Murrisk", href: "https://visitcroaghpatrick.com/", time: "~55 min", note: "Ireland's holy mountain. Climbing part of the way up and turning back is fine.", length: "full" },
+    { id: "falconry", name: "Cong & Ashford Castle: hawk walk", href: "https://falconry.ie/", time: "~45 min", note: "Fly a hawk around the Ashford Castle grounds with Ireland's School of Falconry. Book ahead.", length: "full" },
+    { id: "ballycroy", name: "Ballycroy Visitor Centre, Wild Nephin National Park", href: "https://www.nationalparks.ie/wild-nephin/ballycroy-visitor-centre-2/", note: "Blanket bog, a boardwalk and big mountain views on the way to north Mayo.", length: "full", extra: true },
+
+    { id: "ceide", name: "Céide Fields, Ballycastle", href: "https://heritageireland.ie/places-to-visit/ceide-fields-neolithic-site-visitor-centre/", time: "~1h30", note: "Stone Age fields and houses under the bog, above dramatic sea cliffs.", length: "long", status: "Closed until 2027" },
+    { id: "downpatrick", name: "Downpatrick Head & Dún Briste", href: "https://www.discoverireland.ie/mayo/downpatrick-head", time: "~1h20", note: "Clifftop walks to the towering Dún Briste sea stack, a blowhole and sea arches.", length: "long" },
+    { id: "achill", name: "Achill Island & Keem Bay", href: "https://www.discoverireland.ie/mayo/keem-bay", time: "~1h45", note: "The Atlantic Drive out to the horseshoe beach at Keem, with cliff views all the way.", length: "long" }
+  ];
+  var SECTIONS = [
+    { heading: "Family", length: "family" },
+    { heading: "Short afternoon", length: "short" },
+    { heading: "Full day", length: "full" },
+    { heading: "Long day", length: "long" }
+  ];
+  var FILTERS = [
+    { value: "all", label: "All" },
+    { value: "short", label: "Short afternoon" },
+    { value: "full", label: "Full day" },
+    { value: "long", label: "Long day" },
+    { value: "todo", label: "Still to visit" }
+  ];
+
+  var marks = load();
+  var filter = "all";
+
+  function load() {
+    try {
+      var raw = window.localStorage.getItem(STORE_KEY);
+      var parsed = raw ? JSON.parse(raw) : {};
+      return parsed && typeof parsed === "object" ? parsed : {};
+    } catch (e) { return {}; }
+  }
+  function save() {
+    try { window.localStorage.setItem(STORE_KEY, JSON.stringify(marks)); } catch (e) { /* saved for this visit only */ }
+  }
+  function markOf(id) { return marks[id] || {}; }
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  }
+  function show(p) {
+    if (filter === "todo") return !markOf(p.id).visited;
+    if (filter === "all" || p.length === "family") return true;
+    return p.length === filter;
+  }
+
+  function placeRow(p) {
+    var m = markOf(p.id);
+    var visited = !!m.visited;
+    var stars = m.stars || 0;
+    var row = el("div", "place" + (visited ? " visited" : ""));
+
+    var tick = el("button", "tick", visited ? "✓" : "");
+    tick.type = "button";
+    tick.setAttribute("role", "checkbox");
+    tick.setAttribute("aria-checked", visited ? "true" : "false");
+    tick.setAttribute("aria-label", (visited ? "Visited: " : "Mark as visited: ") + p.name);
+    tick.addEventListener("click", function () {
+      var cur = markOf(p.id);
+      marks[p.id] = { visited: !cur.visited, stars: cur.stars || 0 };
+      save();
+      render();
+    });
+    row.appendChild(tick);
+
+    var info = el("div", "info");
+    var name = el("div", "name");
+    if (p.href) {
+      var a = el("a", null, p.name);
+      a.href = p.href;
+      a.target = "_blank";
+      a.rel = "noopener noreferrer";
+      name.appendChild(a);
+    } else {
+      name.textContent = p.name;
+    }
+    info.appendChild(name);
+    var bits = [];
+    if (p.time) bits.push(p.time + " from Claremorris");
+    if (p.extra) bits.push("Extra");
+    if (bits.length) info.appendChild(el("div", "detail", bits.join(" · ")));
+    var note = el("div", "note");
+    if (p.status) {
+      note.appendChild(el("span", "status", p.status + ". "));
+    }
+    note.appendChild(document.createTextNode(p.note));
+    info.appendChild(note);
+    row.appendChild(info);
+
+    var group = el("div", "stars");
+    group.setAttribute("role", "group");
+    group.setAttribute("aria-label", "Rating for " + p.name + (stars ? ": " + stars + " of 5" : ": not rated"));
+    for (var n = 1; n <= 5; n++) {
+      (function (n) {
+        var b = el("button", n <= stars ? "on" : "", n <= stars ? "★" : "☆");
+        b.type = "button";
+        b.setAttribute("aria-label", n + (n === 1 ? " star" : " stars"));
+        b.setAttribute("aria-pressed", n <= stars ? "true" : "false");
+        b.addEventListener("click", function () {
+          var cur = markOf(p.id);
+          marks[p.id] = { visited: !!cur.visited, stars: (cur.stars || 0) === n ? 0 : n };
+          save();
+          render();
+        });
+        group.appendChild(b);
+      })(n);
+    }
+    row.appendChild(group);
+    return row;
+  }
+
+  function render() {
+    var f = document.getElementById("filters");
+    f.innerHTML = "";
+    FILTERS.forEach(function (o) {
+      var b = el("button", null, o.label);
+      b.type = "button";
+      b.setAttribute("aria-pressed", filter === o.value ? "true" : "false");
+      b.addEventListener("click", function () { filter = o.value; render(); });
+      f.appendChild(b);
+    });
+
+    var visitedCount = PLACES.filter(function (p) { return markOf(p.id).visited; }).length;
+    document.getElementById("count").textContent = visitedCount + " of " + PLACES.length + " visited";
+
+    var root = document.getElementById("sections");
+    root.innerHTML = "";
+    var any = false;
+    SECTIONS.forEach(function (s) {
+      var items = PLACES.filter(function (p) { return p.length === s.length && show(p); });
+      if (!items.length) return;
+      any = true;
+      var sec = el("section");
+      sec.appendChild(el("h2", null, s.heading));
+      items.forEach(function (p) { sec.appendChild(placeRow(p)); });
+      root.appendChild(sec);
+    });
+    if (!any) root.appendChild(el("p", "empty", "Everything on the list has been visited."));
+  }
+
+  render();
+})();
+</script>
+</body>
+</html>
